@@ -7,3 +7,4 @@ One line per task: start-end (local time), done-check result, fix rounds (redo a
 - A4 Lint rules | 14:42:15-14:42:26 | passed first try (one test per diagnostic kind incl. indirect left recursion) | fix rounds: 0
 - A5 Matcher | 14:43:49-14:44:38 | passed after 1 fix round (matcher itself passed all 22 json offset cases first run; 6 of my own test expectations were miscounted by me and corrected: offsets/ws semantics) | fix rounds: 1
 - A6 Sample generator | 14:45:15-14:45:21 | passed first try (all 8 vendored grammars x 50 samples accepted; deterministic by seed) | fix rounds: 0
+- A7 CLI | 14:45:55-14:46:09 | passed first try (24 cli tests: exits 0/1/2, --json shape; acceptance CLI commands 1-4 verified against built dist/cli.js) | fix rounds: 0
