@@ -70,16 +70,19 @@ export function showChar(c: number): string {
   return String.fromCodePoint(c);
 }
 
-function makeSet(ranges: [number, number][], negated: boolean): CharSet {
-  const flat = ranges.flat();
-  let label: string;
-  if (negated && ranges.length === 0) label = '.';
-  else if (!negated && ranges.length === 1 && ranges[0]![0] === ranges[0]![1]) label = '"' + (ranges[0]![0] === 34 ? '\\"' : ranges[0]![0] === 92 ? '\\\\' : showChar(ranges[0]![0])) + '"';
-  else {
-    const body = ranges.map(([lo, hi]) => (lo === hi ? showChar(lo) : showChar(lo) + '-' + showChar(hi))).join('');
-    label = '[' + (negated ? '^' : '') + body + ']';
+/** Human readable form of a character set: "a", [a-z], [^"\\\\] or . for the wildcard. */
+export function charSetLabel(ranges: [number, number][], negated: boolean): string {
+  if (negated && ranges.length === 0) return '.';
+  if (!negated && ranges.length === 1 && ranges[0]![0] === ranges[0]![1]) {
+    const c = ranges[0]![0];
+    return '"' + (c === 34 ? '\\"' : c === 92 ? '\\\\' : showChar(c)) + '"';
   }
-  return { ranges: flat, negated, label };
+  const body = ranges.map(([lo, hi]) => (lo === hi ? showChar(lo) : showChar(lo) + '-' + showChar(hi))).join('');
+  return '[' + (negated ? '^' : '') + body + ']';
+}
+
+function makeSet(ranges: [number, number][], negated: boolean): CharSet {
+  return { ranges: ranges.flat(), negated, label: charSetLabel(ranges, negated) };
 }
 
 /** Compiles a grammar. Throws GrammarError if lint finds errors. */
