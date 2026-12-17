@@ -1,0 +1,31 @@
+{
+  "name": "gbnf-scope",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Static playground and debugger for llama.cpp GBNF grammars",
+  "license": "MIT",
+  "bin": {
+    "gbnf-scope": "dist/cli.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build && vite build -c vite.cli.config.ts",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "railroad-diagrams": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
