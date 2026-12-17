@@ -185,6 +185,12 @@ describe('matcher semantics', () => {
     expect(() => compile(parse('root ::= nope'))).toThrow(GrammarError);
     expect(() => matchGrammar(parse('root ::= <[1]>'), 'x')).toThrow(/unsupported/);
   });
+  it('an empty class matches the empty string, as in llama.cpp (see docs/COMPAT.md)', () => {
+    expect(inline('root ::= "a" [] "b"', 'ab').status).toBe('accepted');
+  });
+  it('recursion with no way to finish never accepts', () => {
+    expect(inline('root ::= "a" root', 'aaa').status).toBe('incomplete');
+  });
   it('uses the last definition of a duplicated rule', () => {
     expect(inline('root ::= "a"\nroot ::= "b"', 'b').status).toBe('accepted');
   });
