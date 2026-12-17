@@ -50,7 +50,17 @@ function describeMatch(r: MatchResult, text: string): string {
   }
 }
 
+/** Runs the CLI. Any unexpected internal error is one line on stderr and exit 2, never a stack trace. */
 export function run(argv: string[], io: IO): number {
+  try {
+    return runCheck(argv, io);
+  } catch (e) {
+    io.err(`error: internal error: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}\n`);
+    return 2;
+  }
+}
+
+function runCheck(argv: string[], io: IO): number {
   const args = [...argv];
   if (args.length === 0 || args[0] === '--help' || args[0] === '-h') {
     (args.length === 0 ? io.err : io.out)(USAGE);

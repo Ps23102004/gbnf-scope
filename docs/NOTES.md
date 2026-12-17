@@ -5,6 +5,17 @@
 - Copied every `*.gbnf` there: arithmetic, c, chess, english, japanese, json, json_arr, list (8 files) into `fixtures/llama.cpp/`, byte for byte.
 - The upstream MIT `LICENSE` is copied next to them, with a `NOTICE.md`.
 
+## Limits (hostile input)
+A grammar or a text can come from a shared link or an untrusted file, so every unbounded quantity has a limit and a clear error. Limits are listed here with the reasoning; the user-facing table is in the README.
+
+| Limit | Value | Where | Why this number |
+|---|---|---|---|
+| Rules per grammar | 10,000 | parser (`MAX_RULES`) | The largest vendored grammar has about 40 rules; real grammars are in the tens. 10,000 keeps lint and compile linear-ish and well under a megabyte of AST, while a 30,000 rule chain is rejected. |
+| AST nesting depth | 500 | parser (`MAX_DEPTH`) | Groups and stacked repetition operators (`a????`) both count, so every recursive walk (lint, compile, sample, diagram) is bounded to a few thousand frames, far below the roughly 10,000 frame default stack. Plain parentheses keep their older, tighter limit of 200. llama.cpp has no limit (it recurses), so this is a documented difference. |
+| Left-recursion reports | 50 | lint | A hostile grammar can have one cycle per rule; each report costs O(cycle length), so the number is capped. Any single report already makes the grammar an error. |
+
+Algorithm notes: the left-recursion search is an explicit-stack depth-first search (no recursion on rule chains), and the nullable-rule computation is a worklist (the plain fixpoint loop took 3.3 s on a 10,000 rule chain; the worklist takes under 0.1 s). The CLI turns any unexpected internal error into one line on stderr and exit 2, and the page catches the same errors in its update function.
+
 ## Dialect facts verified from llama.cpp source (A3)
 Read `grammars/README.md` and `src/llama-grammar.cpp` (`llama_grammar_parser`, `llama_grammar_detect_left_recursion`) at the commit above.
 - Rule names: letters, digits and `-` only (no underscore). The README says "dashed lowercase word" but the parser (`is_word_char`) accepts upper case and a leading digit.

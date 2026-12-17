@@ -154,12 +154,22 @@ export function mount(root: HTMLElement): void {
   function update(opts: { diagrams: boolean }): void {
     const source = grammarBox.value;
     const text = textBox.value;
-    grammar = parse(source);
-    const list = lint(grammar);
-    renderDiagnostics(list);
-    if (opts.diagrams) renderDiagrams(grammar);
-    renderVerdict(hasErrors(list) ? null : match(compile(grammar), text), text, list);
-    history.replaceState(null, '', '#' + encodeState(source, text));
+    try {
+      grammar = parse(source);
+      const list = lint(grammar);
+      renderDiagnostics(list);
+      if (opts.diagrams) renderDiagrams(grammar);
+      renderVerdict(hasErrors(list) ? null : match(compile(grammar), text), text, list);
+    } catch (e) {
+      // never let a hostile grammar (for example from a shared link) break the page
+      verdict.replaceChildren(el('p', { class: 'headline bad' }, 'Internal error: ' + (e instanceof Error ? e.message : String(e))));
+      verdict.setAttribute('data-status', 'error');
+    }
+    try {
+      history.replaceState(null, '', '#' + encodeState(source, text));
+    } catch {
+      // some browsers rate-limit or reject replaceState; the page still works without a shareable URL
+    }
   }
 
   function load(grammarText: string, text: string): void {

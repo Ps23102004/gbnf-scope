@@ -25,17 +25,20 @@ export function walk(alt: Alt, fn: (item: Item) => void): void {
 export function nullableRules(rules: Map<string, Rule>): Set<string> {
   const nullable = new Set<string>();
   const alt = (a: Alt): boolean => a.alts.some((s) => s.items.every((x) => nullableItem(x, nullable)));
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const r of rules.values()) {
-      if (!nullable.has(r.name) && alt(r.body)) {
-        nullable.add(r.name);
-        changed = true;
-      }
-    }
+  // Worklist: a rule is re-checked only when a rule it mentions became nullable (a plain fixpoint loop is quadratic on long chains).
+  const users = new Map<string, Rule[]>();
+  for (const r of rules.values()) walk(r.body, (it) => { if (it.kind === 'ref') (users.get(it.name) ?? users.set(it.name, []).get(it.name)!).push(r); });
+  const todo = [...rules.values()];
+  for (let r = todo.pop(); r; r = todo.pop()) {
+    if (nullable.has(r.name) || !alt(r.body)) continue;
+    nullable.add(r.name);
+    todo.push(...(users.get(r.name) ?? []));
   }
   return nullable;
 }
+
+/** Left-recursion cycles reported per grammar; a hostile grammar can have one per rule. */
+const MAX_CYCLE_REPORTS = 50;
 
 const point = (span: Span): Span => ({ start: span.start, end: span.start });
 
@@ -99,23 +102,37 @@ export function lint(g: Grammar): Diagnostic[] {
   const state = new Map<string, 1 | 2>(); // 1 = on the current path, 2 = done
   const path: string[] = [];
   const reported = new Set<string>();
-  const dfs = (name: string): void => {
-    state.set(name, 1);
-    path.push(name);
-    for (const next of edges.get(name) ?? []) {
+  // Iterative depth-first search (a rule chain can be thousands long). Reports at most MAX_CYCLE_REPORTS cycles.
+  const dfs = (start: string): void => {
+    const stack: [string, Iterator<string>][] = [];
+    const enter = (name: string): void => {
+      state.set(name, 1);
+      path.push(name);
+      stack.push([name, (edges.get(name) ?? new Set<string>()).values()]);
+    };
+    enter(start);
+    while (stack.length > 0) {
+      const [name, it] = stack[stack.length - 1]!;
+      const step = it.next();
+      if (step.done) {
+        stack.pop();
+        path.pop();
+        state.set(name, 2);
+        continue;
+      }
+      const next = step.value;
       if (!rules.has(next)) continue;
       const s = state.get(next);
       if (s === 1) {
+        if (reported.size >= MAX_CYCLE_REPORTS) continue;
         const cycle = path.slice(path.indexOf(next));
         const key = [...cycle].sort().join(',');
         if (!reported.has(key)) {
           reported.add(key);
           add('error', 'left-recursion', `left recursion: ${[...cycle, next].join(' -> ')}; llama.cpp rejects such grammars`, rules.get(next)!.nameSpan);
         }
-      } else if (s === undefined) dfs(next);
+      } else if (s === undefined) enter(next);
     }
-    path.pop();
-    state.set(name, 2);
   };
   for (const r of g.rules) if (!state.has(r.name) && rules.get(r.name) === r) dfs(r.name);
 

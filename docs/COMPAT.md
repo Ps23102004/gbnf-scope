@@ -23,7 +23,8 @@ agreement with the real validator is unverified. The test is skipped, not failed
 | Duplicate rule names | Last definition silently wins | Same semantics, plus a warning |
 | Unused rules | Silent | Warning |
 | Syntax errors | Stops at the first error and rejects the whole grammar | Reports an error per broken rule (recovers at the next line that looks like `name ::=`) and still draws diagrams for rules that parsed. Semantic checks are skipped until syntax errors are fixed. |
-| Nesting depth | Native recursion (can overflow the stack) | Groups nested more than 200 deep are a syntax error |
+| Nesting depth | Native recursion (can overflow the stack) | Groups nested more than 200 deep, or any expression nested more than 500 deep (groups and stacked operators such as `a????` both count), are a syntax error |
+| Number of rules | No limit | More than 10,000 rules is a syntax error |
 | Work on ambiguous grammars | No cap | A cap of 10,000 live parse states or 3,000,000 expansion steps returns the verdict `too-ambiguous` |
 
 ## Not modelled

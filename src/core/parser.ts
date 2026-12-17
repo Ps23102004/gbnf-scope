@@ -7,6 +7,10 @@ import type { Alt, Diagnostic, Grammar, Item, Pos, Rule, Seq, Span } from './typ
 /** Same value as MAX_REPETITION_THRESHOLD in llama.cpp. */
 export const MAX_REPETITION_THRESHOLD = 2000;
 const MAX_NESTING = 200;
+/** Most rules one grammar may define. llama.cpp has no limit; this keeps hostile files from exhausting time and memory. */
+export const MAX_RULES = 10_000;
+/** Deepest AST nesting. Groups and stacked repetition operators ("a???") both count, so every recursive walk is bounded. */
+export const MAX_DEPTH = 500;
 
 class ParseError extends Error {
   constructor(
@@ -33,6 +37,11 @@ export function parse(source: string): Grammar {
   const names = new Set<string>();
   let generated = 0;
   const symCount = () => names.size + generated;
+  // nesting height of every item built so far (a leaf is 1)
+  const heights = new Map<Item, number>();
+  const heightOf = (it: Item) => heights.get(it) ?? 1;
+  const tooDeep = (offset: number, length: number): never =>
+    fail(offset, `expression is nested more than ${MAX_DEPTH} deep (groups and stacked repetition operators such as "??" both count)`, length);
 
   const ch = (k = i) => (k < n ? source[k]! : '');
   const span = (a: number, b: number): Span => ({ start: posAt(a), end: posAt(b) });
@@ -147,7 +156,10 @@ export function parse(source: string): Grammar {
       generated += max === null ? 1 : max - min;
       nPrev *= total;
       const p = items.pop()!;
-      items.push({ kind: 'repeat', item: p, min, max, op, span: span(p.span.start.offset, end) });
+      if (heightOf(p) + 1 > MAX_DEPTH) tooDeep(opStart, op.length);
+      const rep: Item = { kind: 'repeat', item: p, min, max, op, span: span(p.span.start.offset, end) };
+      heights.set(rep, heightOf(p) + 1);
+      items.push(rep);
     };
 
     const push = (item: Item): void => {
@@ -226,7 +238,11 @@ export function parse(source: string): Grammar {
         i++;
         depth--;
         end = i;
-        items.push({ kind: 'group', body, span: span(s, end) });
+        const group: Item = { kind: 'group', body, span: span(s, end) };
+        const h = 1 + Math.max(0, ...body.alts.flatMap((q) => q.items.map(heightOf)));
+        if (h > MAX_DEPTH) tooDeep(s, 1);
+        heights.set(group, h);
+        items.push(group);
         nPrev = nested2;
         parseSpace(nested);
       } else if (c === '.') {
@@ -300,6 +316,10 @@ export function parse(source: string): Grammar {
 
   parseSpace(true);
   while (i < n) {
+    if (rules.length >= MAX_RULES) {
+      diagnostics.push({ severity: 'error', kind: 'syntax-error', message: `the grammar has more than ${MAX_RULES.toLocaleString('en-US')} rules; gbnf-scope stops reading here`, span: span(i, Math.min(n, i + 1)) });
+      break;
+    }
     try {
       rules.push(parseRule());
     } catch (e) {
