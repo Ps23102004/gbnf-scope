@@ -6,3 +6,4 @@ One line per task: start-end (local time), done-check result, fix rounds (redo a
 - A2 Vendor llama.cpp grammars | 14:32:19-14:32:30 | passed first try (8 .gbnf files byte-identical, hash in docs/NOTES.md) | fix rounds: 0
 - A4 Lint rules | 14:42:15-14:42:26 | passed first try (one test per diagnostic kind incl. indirect left recursion) | fix rounds: 0
 - A5 Matcher | 14:43:49-14:44:38 | passed after 1 fix round (matcher itself passed all 22 json offset cases first run; 6 of my own test expectations were miscounted by me and corrected: offsets/ws semantics) | fix rounds: 1
+- A6 Sample generator | 14:45:15-14:45:21 | passed first try (all 8 vendored grammars x 50 samples accepted; deterministic by seed) | fix rounds: 0
