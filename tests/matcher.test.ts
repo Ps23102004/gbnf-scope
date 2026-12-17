@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GrammarError, compile, match, matchGrammar } from '../src/core/matcher';
-import type { MatchResult } from '../src/core/matcher';
+import type { Limits, MatchResult } from '../src/core/matcher';
 import { parse } from '../src/core/parser';
 import { grammarNames, readGrammar } from './fixtures';
 
@@ -9,7 +9,7 @@ const run = (name: string, text: string): MatchResult => {
   if (!compiled.has(name)) compiled.set(name, compile(parse(readGrammar(name))));
   return match(compiled.get(name)!, text);
 };
-const inline = (src: string, text: string, limits?: { maxStates?: number; maxSteps?: number }): MatchResult =>
+const inline = (src: string, text: string, limits?: Partial<Limits>): MatchResult =>
   match(compile(parse(src)), text, limits);
 
 describe('every vendored grammar compiles', () => {
@@ -199,18 +199,18 @@ describe('matcher semantics', () => {
 describe('work cap', () => {
   // each "a" can push t or u on the stack, so the number of distinct stacks doubles per character
   const ambiguous = 'root ::= s\ns ::= "a" s t | "a" s u | "a"\nt ::= "a"?\nu ::= "b"?';
-  it('returns too-ambiguous quickly instead of hanging', () => {
+  it('returns limit-exceeded quickly instead of hanging', () => {
     const t0 = Date.now();
     const r = inline(ambiguous, 'a'.repeat(60));
-    expect(r.status).toBe('too-ambiguous');
-    expect(r.message).toMatch(/too ambiguous/);
+    expect(r.status).toBe('limit-exceeded');
+    expect(r.message).toMatch(/work limit/);
     expect(Date.now() - t0).toBeLessThan(1000);
   });
   it('the same grammar is fine on short input', () => {
-    expect(inline(ambiguous, 'aaa').status).not.toBe('too-ambiguous');
+    expect(inline(ambiguous, 'aaa').status).not.toBe('limit-exceeded');
   });
   it('maxSteps is honoured too', () => {
-    expect(inline('root ::= "a"*', 'a'.repeat(100), { maxSteps: 50 }).status).toBe('too-ambiguous');
+    expect(inline('root ::= "a"*', 'a'.repeat(100), { maxSteps: 50, maxStepsPerChar: 0 }).status).toBe('limit-exceeded');
   });
   it('plain repetition of 100000 characters stays linear', () => {
     const t0 = Date.now();

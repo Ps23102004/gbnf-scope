@@ -1,6 +1,7 @@
 // gbnf-scope check <grammar.gbnf> [--text <string> | --file <path>] [--json]
 // Exit codes: 0 grammar is clean and (if text was given) accepted, 1 text rejected or incomplete,
-// 2 the grammar has errors (or the command line / files could not be used).
+// 2 the grammar has errors, a work limit was exceeded (neither accepted nor rejected), or the command line / files
+// could not be used.
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hasErrors, lint } from './core/lint';
@@ -22,7 +23,7 @@ const USAGE = `usage: gbnf-scope check <grammar.gbnf> [--text <string> | --file 
   --file <path>     read the text to match from a file (a trailing newline counts)
   --json            print one JSON object instead of human readable output
 
-exit codes: 0 ok / accepted, 1 text rejected or incomplete, 2 grammar has errors or bad usage
+exit codes: 0 ok / accepted, 1 text rejected or incomplete, 2 grammar has errors, a limit was exceeded, or bad usage
 `;
 
 const diag = (d: Diagnostic) => ({
@@ -45,8 +46,8 @@ function describeMatch(r: MatchResult, text: string): string {
       return [`incomplete: all ${cps.length} characters match so far, but the grammar expects more`, `  next may be: ${list(r.expected)}`, `  while matching: ${r.rules.join(', ')}`].join('\n');
     case 'rejected':
       return [`rejected at offset ${r.offset}: unexpected ${JSON.stringify(cps[r.offset])}`, `  expected one of: ${list(r.expected)}`, `  while matching: ${r.rules.join(', ')}`].join('\n');
-    case 'too-ambiguous':
-      return 'too ambiguous: ' + (r.message ?? '');
+    case 'limit-exceeded':
+      return 'limit exceeded: ' + (r.message ?? '');
   }
 }
 
@@ -122,10 +123,12 @@ function runCheck(argv: string[], io: IO): number {
   } else {
     for (const d of diagnostics) io.err(`${grammarPath}:${d.span.start.line}:${d.span.start.col}: ${d.severity}: ${d.message} [${d.kind}]\n`);
     if (broken) io.err('grammar has errors\n');
+    else if (result?.status === 'limit-exceeded') io.err(describeMatch(result, text ?? '') + '\n');
     else if (result && text !== undefined) io.out(describeMatch(result, text) + '\n');
     else io.out('grammar ok\n');
   }
   if (broken) return 2;
+  if (result?.status === 'limit-exceeded') return 2; // not "rejected": the text was neither accepted nor refused
   return !result || result.status === 'accepted' ? 0 : 1;
 }
 

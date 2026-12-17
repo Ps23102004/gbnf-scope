@@ -167,7 +167,7 @@ The only URLs in the built JavaScript are the W3C SVG and XLink XML namespace st
 | Sample generator: 50 seeded samples per vendored grammar are all `accepted`; same seed gives the same output | pass |
 | CLI exit codes 0, 1, 2 and `--json` shape | pass (24 tests) |
 | DOM test: loads the page module, sets a grammar and a bad string, asserts diagnostics and failure offset | pass (11 tests, happy-dom) |
-| Ambiguous grammar returns within 1 second with a clear error | pass (`too-ambiguous`) |
+| Ambiguous grammar returns within 1 second with a clear error | pass (`limit-exceeded`, formerly `too-ambiguous`) |
 | Differential test skipped, not failed, when the validator is missing | pass (100 cases skipped) |
 
 Not verified: agreement with the real llama.cpp validator on any input (binary unavailable), and the Pages workflow

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli';
 import { hasErrors, lint } from '../src/core/lint';
 import { compile, match } from '../src/core/matcher';
+import { readGrammar } from './fixtures';
 import { MAX_DEPTH, parse } from '../src/core/parser';
 import { generate } from '../src/core/sample';
 import { ruleSvgText } from '../src/web/diagram';
@@ -73,5 +74,43 @@ describe('stack depth (hostile grammars never overflow the stack)', () => {
     });
     expect(code).toBe(2);
     expect(err.trim().split('\n')).toHaveLength(1);
+  });
+});
+
+describe('per-input work budget scales with input length', () => {
+  const list = compile(parse(readGrammar('list')));
+  it('a 1.08 million character list is accepted (it used to be "too ambiguous")', () => {
+    const text = '- item number one\n'.repeat(60_000);
+    const t0 = Date.now();
+    expect(match(list, text).status).toBe('accepted');
+    expect(Date.now() - t0).toBeLessThan(5000);
+  });
+  it('the base budget alone would not be enough for this input, the per-character part is', () => {
+    const c = compile(parse('root ::= [a-z]*'));
+    const text = 'a'.repeat(20_000);
+    expect(match(c, text, { maxSteps: 1000 }).status).toBe('accepted');
+    expect(match(c, text, { maxSteps: 1000, maxStepsPerChar: 0 }).status).toBe('limit-exceeded');
+  });
+  it('the limit verdict is worded as a work limit, not as ambiguity of a long text', () => {
+    const r = match(compile(parse('root ::= [a-z]*')), 'a'.repeat(100), { maxSteps: 50, maxStepsPerChar: 0 });
+    expect(r.status).toBe('limit-exceeded');
+    expect(r.message).toMatch(/work limit/);
+  });
+  it('the CLI reports a work limit as exit 2 on stderr, distinct from "rejected" (exit 1)', () => {
+    const files = { 'a.gbnf': 'root ::= s\ns ::= "a" s t | "a" s u | "a"\nt ::= "a"?\nu ::= "b"?\n' };
+    const text = 'a'.repeat(60);
+    const r = cli(files, 'check', 'a.gbnf', '--text', text);
+    expect(r.code).toBe(2);
+    expect(r.err).toMatch(/work limit/);
+    expect(r.out).toBe('');
+    const j = cli(files, 'check', 'a.gbnf', '--text', text, '--json');
+    expect(j.code).toBe(2);
+    expect(JSON.parse(j.out).match.status).toBe('limit-exceeded');
+  });
+  it('a grammar that really blows up is still stopped quickly', () => {
+    const ambiguous = 'root ::= s\ns ::= "a" s t | "a" s u | "a"\nt ::= "a"?\nu ::= "b"?';
+    const t0 = Date.now();
+    expect(match(compile(parse(ambiguous)), 'a'.repeat(60)).status).toBe('limit-exceeded');
+    expect(Date.now() - t0).toBeLessThan(1000);
   });
 });

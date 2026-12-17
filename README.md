@@ -42,7 +42,7 @@ node dist/cli.js check <grammar.gbnf> [--text <string> | --file <path>] [--json]
 |---|---|
 | 0 | grammar is clean and, if text was given, it was accepted |
 | 1 | the text was rejected or incomplete |
-| 2 | the grammar has errors (or the command line or files could not be used) |
+| 2 | the grammar has errors, a work limit was exceeded (the verdict is then `limit-exceeded`: the text was neither accepted nor rejected), or the command line or files could not be used |
 
 Warnings (such as an unused rule) are printed but do not change the exit code. Example output is in [docs/cli-transcript.txt](docs/cli-transcript.txt):
 
@@ -75,7 +75,18 @@ In CI, build the tool once and check your grammar against example outputs:
 
 **Matcher** (`src/core/matcher.ts`). The grammar is compiled into flat rule alternatives (groups and repetitions become small synthesized rules, as in llama.cpp). A parse state is a stack of "next element" positions, stored as shared linked nodes so equal stacks are deduplicated. For each code point every state that can consume it advances, and nonterminals on top of a stack are expanded until only character sets remain. When no state survives, the states from just before give the expected set and the rules.
 
-**Work cap.** Left-recursion-free grammars always terminate, but an ambiguous grammar can still create exponentially many distinct stacks. The matcher stops at 10,000 live states or 3,000,000 expansion steps and returns a clear `too-ambiguous` verdict instead of freezing the tab (a test checks this returns in under a second).
+**Limits.** Left-recursion-free grammars always terminate, but an ambiguous grammar can still create exponentially many distinct stacks, and a hostile grammar file can be huge. Everything is bounded and reports a clear error instead of freezing or crashing (the numbers and the reasoning are in [docs/NOTES.md](docs/NOTES.md)):
+
+| Limit | Value | When it is hit |
+|---|---|---|
+| Rules per grammar | 10,000 | syntax error (exit 2) |
+| Expression nesting | 500 levels (groups and stacked operators such as `a????` both count; groups alone 200) | syntax error (exit 2) |
+| Compiled grammar size | 200,000 elements | grammar error (exit 2) |
+| Matcher work | 3,000,000 steps plus 200 per input character | verdict `limit-exceeded` (exit 2) |
+| Live parse states | 10,000 after one character | verdict `limit-exceeded` (exit 2) |
+| Matcher memory | 2,000,000 stack nodes (about 130 MB) | verdict `limit-exceeded` (exit 2) |
+
+The work allowance grows with the input, so a long text against an unambiguous grammar is never refused (a 1.08 million character list passes); only a grammar that really blows up is stopped. A test checks that an ambiguous grammar returns in under a second.
 
 ## Compatibility with llama.cpp
 

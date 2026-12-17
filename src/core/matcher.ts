@@ -5,18 +5,19 @@
 // hash-consed linked nodes, so equal stacks are shared and deduplicated. After each code point every state that
 // can consume it is advanced, and nonterminals on top of a stack are expanded until only terminals remain.
 // Lint-clean grammars have no left recursion, so each expansion terminates. Ambiguous grammars can still create
-// exponentially many distinct stacks, which is why the number of live states and the total work are capped.
+// exponentially many distinct stacks, which is why the number of live states, the total work (a base amount plus
+// an allowance per input character, so long inputs to unambiguous grammars are fine) and the memory are capped.
 import { effectiveRules, hasErrors, lint } from './lint';
 import type { Diagnostic, Grammar, Item, Seq } from './types';
 
-export type MatchStatus = 'accepted' | 'incomplete' | 'rejected' | 'too-ambiguous';
+export type MatchStatus = 'accepted' | 'incomplete' | 'rejected' | 'limit-exceeded';
 
 export interface MatchResult {
   status: MatchStatus;
   /**
    * accepted / incomplete: number of code points consumed (the input length).
    * rejected: 0-based code point offset of the first code point that cannot be consumed.
-   * too-ambiguous: the offset at which the work cap was hit.
+   * limit-exceeded: the offset at which the work limit was hit.
    */
   offset: number;
   /** What may come next (rejected and incomplete): quoted characters, [classes], or "end of input". */
@@ -31,12 +32,16 @@ export interface MatchResult {
 }
 
 export interface Limits {
-  /** maximum number of distinct parse states alive after one code point */
+  /** maximum number of distinct parse states alive after one code point (the ambiguity guard) */
   maxStates: number;
-  /** maximum number of expansion steps over the whole input */
+  /** base number of expansion steps, independent of the input length */
   maxSteps: number;
+  /** extra expansion steps allowed per code point of input; the total budget is maxSteps + maxStepsPerChar * length */
+  maxStepsPerChar: number;
+  /** maximum number of distinct stack nodes kept in memory (about 65 bytes each) */
+  maxNodes: number;
 }
-export const DEFAULT_LIMITS: Limits = { maxStates: 10_000, maxSteps: 3_000_000 };
+export const DEFAULT_LIMITS: Limits = { maxStates: 10_000, maxSteps: 3_000_000, maxStepsPerChar: 200, maxNodes: 2_000_000 };
 
 export class GrammarError extends Error {
   constructor(readonly diagnostics: Diagnostic[]) {
@@ -182,8 +187,9 @@ function inSet(s: CharSet, ch: number): boolean {
 class CapExceeded extends Error {}
 
 export function match(c: Compiled, input: string, limits: Partial<Limits> = {}): MatchResult {
-  const { maxStates, maxSteps } = { ...DEFAULT_LIMITS, ...limits };
+  const { maxStates, maxSteps: baseSteps, maxStepsPerChar, maxNodes } = { ...DEFAULT_LIMITS, ...limits };
   const cps = Array.from(input, (ch) => ch.codePointAt(0)!);
+  const maxSteps = baseSteps + maxStepsPerChar * cps.length;
   const nPos = c.elems.length + 1;
 
   // hash-consed stack nodes: node 0 is the empty stack ("complete")
@@ -194,6 +200,7 @@ export function match(c: Compiled, input: string, limits: Partial<Limits> = {}):
     const key = parent * nPos + pos;
     let id = nodeIds.get(key);
     if (id === undefined) {
+      if (nodePos.length >= maxNodes) throw new CapExceeded();
       id = nodePos.length;
       nodePos.push(pos);
       nodeParent.push(parent);
@@ -272,8 +279,8 @@ export function match(c: Compiled, input: string, limits: Partial<Limits> = {}):
   } catch (e) {
     if (!(e instanceof CapExceeded)) throw e;
     return {
-      status: 'too-ambiguous', offset: at, expected: [], rules: [], context: [], canEnd: false,
-      message: 'the grammar is too ambiguous to follow: more than ' + maxStates + ' parse states or ' + maxSteps + ' steps were needed near offset ' + at,
+      status: 'limit-exceeded', offset: at, expected: [], rules: [], context: [], canEnd: false,
+      message: `work limit reached near offset ${at}: matching needed more than ${maxStates.toLocaleString('en-US')} parse states at once, ${maxSteps.toLocaleString('en-US')} steps for this input length, or ${maxNodes.toLocaleString('en-US')} stack nodes (the grammar may be very ambiguous, or the input very long and deeply nested)`,
     };
   }
   return cur.has(0) ? { status: 'accepted', offset: cps.length, expected: [], rules: [], context: [], canEnd: true }

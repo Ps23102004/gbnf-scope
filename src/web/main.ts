@@ -124,7 +124,7 @@ export function mount(root: HTMLElement): void {
       preview.append(el('span', { class: 'good' }, visible(text)));
       verdict.append(head('ok', `Accepted: all ${cps.length} characters match.`), preview);
     } else {
-      verdict.append(head('bad', 'Too ambiguous: ' + (r.message ?? '')));
+      verdict.append(head('bad', 'Limit exceeded: ' + (r.message ?? '')));
       return;
     }
     if (r.expected.length > 0) {
