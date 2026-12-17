@@ -18,11 +18,11 @@ The JSON grammar from llama.cpp, a test string with a trailing comma, the failin
 
 ## What GBNF is and why it is painful to debug
 
-GBNF is the grammar format llama.cpp uses to force a local model to produce structured output, such as valid JSON. You write rules like `root ::= "[" item ("," item)* "]"`, and at every step the sampler only allows tokens the grammar permits. When a grammar is wrong, the model does not fail loudly: it stalls, loops, or emits garbage, because the allowed set is empty or surprising. The only official checker is a C++ command-line tool that answers "valid" or "invalid", with no picture of the grammar and no hint of what was expected instead.
+GBNF is the grammar format llama.cpp uses to force a local model to produce structured output, such as valid JSON. You write rules like `root ::= "[" item ("," item)* "]"`, and at every step the sampler only allows tokens the grammar permits. When a grammar is wrong, the model does not fail loudly: it stalls, loops, or emits garbage, because the allowed set is empty or surprising. The only official checker is a C++ command-line tool (it needs a llama.cpp build). It reports the position of the first bad character, but not the set of characters that was expected there, the rules involved, or a picture of the grammar.
 
 ## Features
 
-- **Parser** with line and column for every node, and the same newline, escape and repetition rules as llama.cpp.
+- **Parser** with line and column for every node. It follows llama.cpp's parser closely (newline, escape and repetition rules), but agreement with the real validator has not been confirmed; see [Compatibility](#compatibility-with-llamacpp).
 - **Lint**: syntax errors, missing `root`, undefined rules, left recursion (direct, indirect, and through empty prefixes; llama.cpp rejects these), unused rules, duplicate rules, and an "unsupported" notice for token literals such as `<[123]>`.
 - **Matcher** with three verdicts, working on Unicode code points:
   - **accepted**: the text is a complete match. `{"a":[1,2,{"b":null}]}` against `json.gbnf`.
