@@ -107,6 +107,7 @@ function runCheck(argv: string[], io: IO): number {
   let source: string;
   try {
     source = io.readFile(grammarPath);
+    if (source.charCodeAt(0) === 0xfeff) source = source.slice(1); // byte order mark
     if (file !== undefined) text = io.readFile(file);
   } catch (e) {
     io.err(`error: ${e instanceof Error ? e.message : String(e)}\n`);

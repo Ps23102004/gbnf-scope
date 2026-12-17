@@ -10,7 +10,7 @@ A debugger for llama.cpp GBNF grammars: paste a grammar, see it as railroad diag
 
 ## Screenshots
 
-The JSON grammar from llama.cpp, a test string with a trailing comma, the failing character marked, and the diagrams for each rule:
+The JSON grammar from llama.cpp, a test string with a trailing comma, the failing character marked, and the diagrams for each rule (the light screenshot was taken from a copy of the built page with the dark colour scheme media query disabled):
 
 | Light | Dark |
 |---|---|

@@ -1,4 +1,6 @@
 // Regression tests for hostile input: deep nesting, long rule chains, big compiled grammars, long texts.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli';
 import { hasErrors, lint } from '../src/core/lint';
@@ -205,5 +207,18 @@ describe('terminal safety: no raw control or bidi characters in anything the too
   it('ordinary text is unchanged', () => {
     const r = cli({ 'g.gbnf': 'root ::= "a"\n' }, 'check', 'g.gbnf', '--text', 'é"');
     expect(r.out).toContain('unexpected "é"');
+  });
+});
+
+describe('small fixes', () => {
+  it('a UTF-8 byte order mark at the start of a grammar file is ignored', () => {
+    const r = cli({ 'g.gbnf': '\u{feff}root ::= "a"\n' }, 'check', 'g.gbnf', '--text', 'a');
+    expect(r.code).toBe(0);
+  });
+  it('the third-party notice for the bundled diagram library ships with the page', () => {
+    const notice = readFileSync(join(__dirname, '..', 'public', 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+    expect(notice).toContain('railroad-diagrams');
+    expect(notice).toContain('Tab Atkins');
+    expect(notice).toContain('Permission is hereby granted');
   });
 });
