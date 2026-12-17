@@ -6,7 +6,7 @@ A debugger for llama.cpp GBNF grammars: paste a grammar, see it as railroad diag
      mistake so the failing character lights up with "expected one of ...", then fix it) and save it as docs/demo.gif. -->
 > **Demo gif: placeholder.** To be recorded from the built page. Until then: [static screenshots](#screenshots) and a [terminal transcript](docs/cli-transcript.txt).
 
-**Live demo:** https://<your-username>.github.io/gbnf-scope/ (placeholder: available after the repository is pushed and GitHub Pages is enabled)
+**Live demo:** https://Ps23102004.github.io/gbnf-scope/ (placeholder: available after the repository is pushed and GitHub Pages is enabled)
 
 ## Screenshots
 
@@ -61,7 +61,7 @@ In CI, build the tool once and check your grammar against example outputs:
 ```yaml
 - uses: actions/checkout@v4
 - uses: actions/checkout@v4
-  with: { repository: <your-username>/gbnf-scope, path: .gbnf-scope }
+  with: { repository: Ps23102004/gbnf-scope, path: .gbnf-scope }
 - uses: actions/setup-node@v4
   with: { node-version: 22 }
 - run: cd .gbnf-scope && npm ci && npm run build
