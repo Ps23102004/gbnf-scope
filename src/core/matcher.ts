@@ -90,11 +90,47 @@ function makeSet(ranges: [number, number][], negated: boolean): CharSet {
   return { ranges: ranges.flat(), negated, label: charSetLabel(ranges, negated) };
 }
 
-/** Compiles a grammar. Throws GrammarError if lint finds errors. */
+/** Most elements (literal characters, sets and rule references) a grammar may compile to. */
+export const MAX_COMPILED_ELEMS = 200_000;
+
+/** Compiles a grammar. Throws GrammarError if lint finds errors or the compiled size passes MAX_COMPILED_ELEMS. */
 export function compile(g: Grammar): Compiled {
   const diags = lint(g);
   if (hasErrors(diags)) throw new GrammarError(diags);
+  return build(g);
+}
+
+/** Lint plus a trial compile: every diagnostic a user should see, and the compiled grammar when there are no errors. */
+export function check(g: Grammar): { diagnostics: Diagnostic[]; compiled: Compiled | null } {
+  const diagnostics = lint(g);
+  if (hasErrors(diagnostics)) return { diagnostics, compiled: null };
+  try {
+    return { diagnostics, compiled: build(g) };
+  } catch (e) {
+    if (!(e instanceof GrammarError)) throw e;
+    return { diagnostics: [...diagnostics, ...e.diagnostics], compiled: null };
+  }
+}
+
+/** The compile step proper; the grammar must already be lint-clean. */
+function build(g: Grammar): Compiled {
   const named = effectiveRules(g);
+  // Repetition copies the repeated elements (min times, plus one rule per extra copy of a bounded range), so the
+  // size is charged before anything is allocated. Rule references and groups are one element however large they are.
+  let size = 0;
+  let building = 'root';
+  const charge = (n: number): void => {
+    size += n;
+    if (size > MAX_COMPILED_ELEMS) {
+      const rule = named.get(building);
+      throw new GrammarError([{
+        severity: 'error',
+        kind: 'too-large',
+        message: `the grammar compiles to more than ${MAX_COMPILED_ELEMS.toLocaleString('en-US')} elements (while expanding rule "${building}"): long literals or classes repeated many times are copied once per repetition; shorten the literal, lower the counts, or move the repeated text into its own rule`,
+        span: rule ? rule.nameSpan : { start: { offset: 0, line: 1, col: 1 }, end: { offset: 0, line: 1, col: 1 } },
+      }]);
+    }
+  };
   const ruleOwner: string[] = [];
   const ruleAlts: Elem[][][] = [];
   const ids = new Map<string, number>();
@@ -117,11 +153,12 @@ export function compile(g: Grammar): Compiled {
   const seq = (s: Seq, owner: string): Elem[] => s.items.flatMap((it) => item(it, owner));
   const item = (it: Item, owner: string): Elem[] => {
     switch (it.kind) {
-      case 'lit': return it.chars.map((c) => ({ set: makeSet([[c, c]], false) }));
-      case 'class': return it.ranges.length === 0 ? [] : [{ set: makeSet(it.ranges, it.negated) }];
-      case 'any': return [{ set: makeSet([], true) }];
-      case 'ref': return [{ ref: idOf(it.name) }];
+      case 'lit': charge(it.chars.length); return it.chars.map((c) => ({ set: makeSet([[c, c]], false) }));
+      case 'class': charge(1); return it.ranges.length === 0 ? [] : [{ set: makeSet(it.ranges, it.negated) }];
+      case 'any': charge(1); return [{ set: makeSet([], true) }];
+      case 'ref': charge(1); return [{ ref: idOf(it.name) }];
       case 'group': {
+        charge(1);
         const id = newRule(owner);
         ruleAlts[id] = it.body.alts.map((s) => seq(s, owner));
         return [{ ref: id }];
@@ -129,7 +166,8 @@ export function compile(g: Grammar): Compiled {
       case 'repeat': {
         const inner = item(it.item, owner);
         const out: Elem[] = [];
-        for (let k = 0; k < it.min; k++) out.push(...inner);
+        charge(inner.length * it.min + (it.max === null ? inner.length + 2 : (it.max - it.min) * (inner.length + 2)));
+        for (let k = 0; k < it.min; k++) for (const e of inner) out.push(e);
         if (it.max === null) {
           const id = newRule(owner);
           ruleAlts[id] = [[...inner, { ref: id }], []];
@@ -152,6 +190,7 @@ export function compile(g: Grammar): Compiled {
   const root = idOf('root');
   for (let q = 0; q < queue.length; q++) {
     const name = queue[q]!;
+    building = name;
     const id = ids.get(name)!;
     ruleAlts[id] = named.get(name)!.body.alts.map((s) => seq(s, name));
   }

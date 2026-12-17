@@ -4,8 +4,7 @@
 // could not be used.
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hasErrors, lint } from './core/lint';
-import { compile, match } from './core/matcher';
+import { check, match } from './core/matcher';
 import type { MatchResult } from './core/matcher';
 import { parse } from './core/parser';
 import type { Diagnostic } from './core/types';
@@ -113,10 +112,10 @@ function runCheck(argv: string[], io: IO): number {
     return 2;
   }
 
-  const diagnostics = lint(parse(source));
-  const broken = hasErrors(diagnostics);
+  const { diagnostics, compiled } = check(parse(source)); // includes the compiled-size limit, so it is reported even without a text
+  const broken = compiled === null;
   let result: MatchResult | undefined;
-  if (!broken && text !== undefined) result = match(compile(parse(source)), text);
+  if (compiled && text !== undefined) result = match(compiled, text);
 
   if (json) {
     io.out(JSON.stringify({ grammar: { ok: !broken, diagnostics: diagnostics.map(diag) }, match: result ?? null }, null, 2) + '\n');

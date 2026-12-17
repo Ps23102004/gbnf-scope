@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli';
 import { hasErrors, lint } from '../src/core/lint';
-import { compile, match } from '../src/core/matcher';
+import { GrammarError, check, compile, match } from '../src/core/matcher';
 import { readGrammar } from './fixtures';
 import { MAX_DEPTH, parse } from '../src/core/parser';
 import { generate } from '../src/core/sample';
@@ -43,6 +43,10 @@ describe('stack depth (hostile grammars never overflow the stack)', () => {
   });
   it('a moderate stack of repetition operators still works', () => {
     expect(hasErrors(lint(parse('root ::= "a"' + '?'.repeat(400) + '\n')))).toBe(false);
+  });
+  it('sampling a grammar with a 150,000 character literal does not overflow the stack', () => {
+    const [s] = generate(parse('root ::= "' + 'a'.repeat(150_000) + '"\n'), 1);
+    expect(s).toHaveLength(150_000);
   });
   it('a long chain of rules is linted without recursion', () => {
     expect(hasErrors(lint(parse(chain(9000))))).toBe(false);
@@ -112,5 +116,52 @@ describe('per-input work budget scales with input length', () => {
     const t0 = Date.now();
     expect(match(compile(parse(ambiguous)), 'a'.repeat(60)).status).toBe('limit-exceeded');
     expect(Date.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe('compiled grammar size', () => {
+  // 520 bytes of grammar that used to unroll into a million elements (about 150 MB)
+  const big = 'root ::= "' + 'a'.repeat(500) + '"{2000}\n';
+  const sizeError = (src: string) => {
+    try {
+      compile(parse(src));
+    } catch (e) {
+      return e instanceof GrammarError ? e.diagnostics : null;
+    }
+    return null;
+  };
+  it('compile refuses a grammar that unrolls past 200,000 elements, quickly', () => {
+    const t0 = Date.now();
+    const d = sizeError(big);
+    expect(d).not.toBeNull();
+    expect(d![0]).toMatchObject({ severity: 'error', kind: 'too-large' });
+    expect(d![0]!.message).toMatch(/200,000/);
+    expect(d![0]!.span.start.line).toBe(1);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+  it('also catches bounded ranges, which create one rule per extra copy', () => {
+    expect(sizeError('root ::= "' + 'a'.repeat(300) + '"{1,1000}\n')).not.toBeNull();
+  });
+  it('a repeated group or rule reference is one element per copy, so it stays small', () => {
+    expect(sizeError('root ::= ("' + 'a'.repeat(300) + '" "b"){600}\nx ::= root\n')).toBeNull();
+  });
+  it('ordinary large-ish repetition is still fine', () => {
+    expect(sizeError('root ::= "a"{2000}\n')).toBeNull();
+    expect(sizeError('root ::= [a-z]{1,2000}\n')).toBeNull();
+    expect(sizeError('root ::= ("ab" [0-9]{1,20}){1,50}\n')).toBeNull();
+  });
+  it('check() reports the size error as a diagnostic and gives no compiled grammar', () => {
+    const r = check(parse(big));
+    expect(r.compiled).toBeNull();
+    expect(r.diagnostics.map((d) => d.kind)).toEqual(['too-large']);
+    expect(check(parse('root ::= "a"\n')).compiled).not.toBeNull();
+  });
+  it('the CLI exits 2 on it, even without a text to match', () => {
+    const r = cli({ 'big.gbnf': big }, 'check', 'big.gbnf');
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('too-large');
+    const j = cli({ 'big.gbnf': big }, 'check', 'big.gbnf', '--json');
+    expect(j.code).toBe(2);
+    expect(JSON.parse(j.out).grammar.ok).toBe(false);
   });
 });

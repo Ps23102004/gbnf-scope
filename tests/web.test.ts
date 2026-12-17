@@ -55,6 +55,13 @@ describe('page module', () => {
     expect($('#verdict').textContent).toContain('Fix the grammar errors');
   });
 
+  it('shows the compiled-size limit as an error diagnostic and keeps the page working', () => {
+    type('grammar', 'root ::= "' + 'a'.repeat(500) + '"{2000}\n');
+    type('text', 'a');
+    expect($('#diagnostics li.error').getAttribute('data-kind')).toBe('too-large');
+    expect($('#verdict').textContent).toContain('Fix the grammar errors');
+  });
+
   it('shows a syntax error on the right line', () => {
     type('grammar', 'root ::= "a"\nbad = "b"\n');
     expect($('#diagnostics li.error').textContent).toContain('line 2');

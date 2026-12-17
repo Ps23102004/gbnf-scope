@@ -1,7 +1,7 @@
 // Single page UI for gbnf-scope. No framework: a handful of DOM nodes, all text set through textContent
 // (grammars arrive in shared links, so nothing from the grammar or test string is ever parsed as HTML).
 import { hasErrors, lint } from '../core/lint';
-import { compile, match } from '../core/matcher';
+import { check, match } from '../core/matcher';
 import type { MatchResult } from '../core/matcher';
 import { parse } from '../core/parser';
 import { generate } from '../core/sample';
@@ -156,10 +156,10 @@ export function mount(root: HTMLElement): void {
     const text = textBox.value;
     try {
       grammar = parse(source);
-      const list = lint(grammar);
+      const { diagnostics: list, compiled } = check(grammar);
       renderDiagnostics(list);
       if (opts.diagrams) renderDiagrams(grammar);
-      renderVerdict(hasErrors(list) ? null : match(compile(grammar), text), text, list);
+      renderVerdict(compiled ? match(compiled, text) : null, text, list);
     } catch (e) {
       // never let a hostile grammar (for example from a shared link) break the page
       verdict.replaceChildren(el('p', { class: 'headline bad' }, 'Internal error: ' + (e instanceof Error ? e.message : String(e))));

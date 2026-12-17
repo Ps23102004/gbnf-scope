@@ -114,7 +114,7 @@ export function generate(g: Grammar, count: number, opts: SampleOptions = {}): s
     };
     const genItem = (it: Item, budget: number): void => {
       switch (it.kind) {
-        case 'lit': out.push(...it.chars); break;
+        case 'lit': for (const c of it.chars) out.push(c); break;
         case 'class': if (it.ranges.length > 0) out.push(pickChar(classRanges(it.ranges, it.negated), rng)); break;
         case 'any': out.push(pickChar(classRanges([], true), rng)); break;
         case 'ref': genAlt(rules.get(it.name)!.body, budget - 1); break;
@@ -130,7 +130,9 @@ export function generate(g: Grammar, count: number, opts: SampleOptions = {}): s
       }
     };
     genAlt(rules.get('root')!.body, maxDepth);
-    return String.fromCodePoint(...out);
+    let s = '';
+    for (let k = 0; k < out.length; k += 8192) s += String.fromCodePoint(...out.slice(k, k + 8192)); // chunked: a huge spread overflows the stack
+    return s;
   };
 
   return Array.from({ length: count }, one);

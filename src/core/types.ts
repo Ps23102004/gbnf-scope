@@ -22,7 +22,8 @@ export type DiagnosticKind =
   | 'unused-rule'
   | 'unsupported'
   | 'duplicate-rule'
-  | 'empty-class';
+  | 'empty-class'
+  | 'too-large';
 
 export interface Diagnostic {
   severity: Severity;
