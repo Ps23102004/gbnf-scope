@@ -1,0 +1,23 @@
+$ gbnf-scope check fixtures/llama.cpp/json.gbnf --text '{"a":[1,2,{"b":null}]}'
+accepted: all 22 characters match
+[exit 0]
+
+$ gbnf-scope check fixtures/llama.cpp/json.gbnf --text '{"a":[1,2,}'
+rejected at offset 10: unexpected "}"
+  expected one of: "\n" " " "n" "f" "t" [1-9] [0-9] "-" "\"" "[" "{"
+  while matching: ws, value, number, string, array, object
+[exit 1]
+
+$ gbnf-scope check fixtures/llama.cpp/json.gbnf --text '{"a":'
+incomplete: all 5 characters match so far, but the grammar expects more
+  next may be: "\n" " " "n" "f" "t" [1-9] [0-9] "-" "\"" "[" "{"
+  while matching: ws, value, number, string, array, object
+[exit 1]
+
+$ cat lr-demo.gbnf
+root ::= expr
+expr ::= expr "+" "1" | "1"
+$ gbnf-scope check lr-demo.gbnf
+lr-demo.gbnf:2:1: error: left recursion: expr -> expr; llama.cpp rejects such grammars [left-recursion]
+grammar has errors
+[exit 2]
