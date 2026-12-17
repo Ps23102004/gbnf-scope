@@ -1,6 +1,7 @@
 // Rule to railroad diagram.
 import rd from 'railroad-diagrams/railroad.js';
-import { charSetLabel, showChar } from '../core/matcher';
+import { charSetLabel } from '../core/matcher';
+import { showChar } from '../core/types';
 import type { Alt, Item, Rule, Seq } from '../core/types';
 
 type Node = Parameters<typeof rd.Sequence>[number];

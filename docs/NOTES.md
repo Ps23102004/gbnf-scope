@@ -20,6 +20,9 @@ A grammar or a text can come from a shared link or an untrusted file, so every u
 
 Algorithm notes: the left-recursion search is an explicit-stack depth-first search (no recursion on rule chains), and the nullable-rule computation is a worklist (the plain fixpoint loop took 3.3 s on a 10,000 rule chain; the worklist takes under 0.1 s). The CLI turns any unexpected internal error into one line on stderr and exit 2, and the page catches the same errors in its update function.
 
+## Output safety
+A grammar file or a text can contain terminal escape sequences or bidirectional controls. Every character from the grammar, the text or a character set that reaches a message, a label or the CLI output goes through `showChar`/`quoteChar` (`src/core/types.ts`), which writes control characters (C0, DEL, C1), the Arabic letter mark, zero-width and bidirectional controls (U+200B to U+200F, U+2028 to U+202E, U+2060 to U+2069), the byte order mark, surrogates and noncharacters as escapes such as `\x1b`, `\u202e` or `\U0010ffff`. Rule names only contain letters, digits and `-`, so they are safe. The page also writes everything through `textContent`. Tests in `tests/limits.test.ts` feed eight hostile characters through five message sites, the expected-set labels and the CLI.
+
 ## Dialect facts verified from llama.cpp source (A3)
 Read `grammars/README.md` and `src/llama-grammar.cpp` (`llama_grammar_parser`, `llama_grammar_detect_left_recursion`) at the commit above.
 - Rule names: letters, digits and `-` only (no underscore). The README says "dashed lowercase word" but the parser (`is_word_char`) accepts upper case and a leading digit.

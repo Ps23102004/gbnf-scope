@@ -1,7 +1,7 @@
 // Hand-written GBNF parser. It mirrors the llama.cpp parser (src/llama-grammar.cpp, llama_grammar_parser)
 // including its whitespace/newline rules, but keeps source positions and recovers after a syntax error
 // (it skips to the next line that looks like "name ::=") so that several errors can be reported at once.
-import { makePosFn } from './types';
+import { makePosFn, quoteChar, showChar } from './types';
 import type { Alt, Diagnostic, Grammar, Item, Pos, Rule, Seq, Span } from './types';
 
 /** Same value as MAX_REPETITION_THRESHOLD in llama.cpp. */
@@ -44,6 +44,8 @@ export function parse(source: string): Grammar {
     fail(offset, `expression is nested more than ${MAX_DEPTH} deep (groups and stacked repetition operators such as "??" both count)`, length);
 
   const ch = (k = i) => (k < n ? source[k]! : '');
+  /** the character at the cursor, quoted and escaped so it is safe to put in a message */
+  const found = (k = i): string => quoteChar(source.slice(k, k + 2));
   const span = (a: number, b: number): Span => ({ start: posAt(a), end: posAt(b) });
   const fail = (offset: number, msg: string, length = 1): never => {
     throw new ParseError(offset, msg, length);
@@ -110,7 +112,7 @@ export function parse(source: string): Grammar {
           i += 2;
           return e.charCodeAt(0);
         default:
-          return fail(i, e ? `unknown escape "\\${e}"` : 'unexpected end of input after backslash', 2);
+          return fail(i, e ? `unknown escape "\\${showChar(source.codePointAt(i + 1)!)}"` : 'unexpected end of input after backslash', 2);
       }
     }
     if (i >= n) fail(i, 'unexpected end of input');
@@ -234,7 +236,7 @@ export function parse(source: string): Grammar {
         const body = parseAlternates(true);
         const nested2 = Math.max(1, symCount() - before);
         if (i >= n) fail(s, 'unclosed "(": expecting a matching ")"');
-        if (ch() !== ')') fail(i, `expecting ")" but found "${ch()}"`);
+        if (ch() !== ')') fail(i, `expecting ")" but found ${found()}`);
         i++;
         depth--;
         end = i;
@@ -296,7 +298,7 @@ export function parse(source: string): Grammar {
     const nameEnd = i;
     parseSpace(false);
     if (!(ch() === ':' && ch(i + 1) === ':' && ch(i + 2) === '=')) {
-      fail(i, i >= n || ch() === '\n' || ch() === '\r' ? 'expecting "::=" after the rule name' : `expecting "::=" but found "${ch()}"`);
+      fail(i, i >= n || ch() === '\n' || ch() === '\r' ? 'expecting "::=" after the rule name' : `expecting "::=" but found ${found()}`);
     }
     i += 3;
     parseSpace(true);
@@ -305,7 +307,7 @@ export function parse(source: string): Grammar {
     const end = i;
     if (ch() === '\r') i += ch(i + 1) === '\n' ? 2 : 1;
     else if (ch() === '\n') i++;
-    else if (i < n) fail(i, `unexpected "${ch()}", expecting a newline or the end of the rule`);
+    else if (i < n) fail(i, `unexpected ${found()}, expecting a newline or the end of the rule`);
     parseSpace(true);
     return { name, nameSpan: span(s, nameEnd), body, span: span(s, Math.max(end, nameEnd)) };
   }

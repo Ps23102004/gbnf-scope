@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { check, match } from './core/matcher';
 import type { MatchResult } from './core/matcher';
 import { parse } from './core/parser';
+import { quoteChar } from './core/types';
 import type { Diagnostic } from './core/types';
 
 export interface IO {
@@ -44,7 +45,7 @@ function describeMatch(r: MatchResult, text: string): string {
     case 'incomplete':
       return [`incomplete: all ${cps.length} characters match so far, but the grammar expects more`, `  next may be: ${list(r.expected)}`, `  while matching: ${r.rules.join(', ')}`].join('\n');
     case 'rejected':
-      return [`rejected at offset ${r.offset}: unexpected ${JSON.stringify(cps[r.offset])}`, `  expected one of: ${list(r.expected)}`, `  while matching: ${r.rules.join(', ')}`].join('\n');
+      return [`rejected at offset ${r.offset}: unexpected ${quoteChar(cps[r.offset] ?? '')}`, `  expected one of: ${list(r.expected)}`, `  while matching: ${r.rules.join(', ')}`].join('\n');
     case 'limit-exceeded':
       return 'limit exceeded: ' + (r.message ?? '');
   }

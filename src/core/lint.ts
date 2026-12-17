@@ -1,5 +1,6 @@
 // Static checks on a parsed grammar. Everything llama.cpp would reject is an error; things that only look
 // wrong are warnings. The matcher and sample generator require a grammar with no errors.
+import { showChar } from './types';
 import type { Alt, Diagnostic, Grammar, Item, Rule, Span } from './types';
 
 /** Rules by name. When a name is defined twice the last definition wins, like llama.cpp. */
@@ -82,7 +83,7 @@ export function lint(g: Grammar): Diagnostic[] {
             add('warning', 'empty-class', 'empty character class: llama.cpp treats it as matching the empty string', it.span);
           }
           for (const [lo, hi] of it.ranges) {
-            if (lo > hi) add('warning', 'empty-class', `character range ${String.fromCodePoint(lo)}-${String.fromCodePoint(hi)} is empty because its start is above its end`, it.span);
+            if (lo > hi) add('warning', 'empty-class', `character range ${showChar(lo)}-${showChar(hi)} is empty because its start is above its end`, it.span);
           }
           break;
         case 'repeat':

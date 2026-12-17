@@ -5,6 +5,7 @@ import { check, match } from '../core/matcher';
 import type { MatchResult } from '../core/matcher';
 import { parse } from '../core/parser';
 import { generate } from '../core/sample';
+import { quoteChar } from '../core/types';
 import type { Diagnostic, Grammar } from '../core/types';
 import { ruleId, ruleSvg } from './diagram';
 import './style.css';
@@ -116,7 +117,7 @@ export function mount(root: HTMLElement): void {
     const preview = el('pre', { class: 'preview', 'aria-label': 'Test string with the verdict marked' });
     if (r.status === 'rejected') {
       preview.append(el('span', { class: 'good' }, visible(cps.slice(0, r.offset).join(''))), el('mark', { class: 'bad' }, visible(cps[r.offset] ?? '')), el('span', { class: 'rest' }, visible(cps.slice(r.offset + 1).join(''))));
-      verdict.append(head('bad', `Rejected at offset ${r.offset} (code point ${r.offset + 1} of ${cps.length}): ${JSON.stringify(cps[r.offset])} is not allowed here.`), preview);
+      verdict.append(head('bad', `Rejected at offset ${r.offset} (code point ${r.offset + 1} of ${cps.length}): ${quoteChar(cps[r.offset] ?? '')} is not allowed here.`), preview);
     } else if (r.status === 'incomplete') {
       preview.append(el('span', { class: 'good' }, visible(text)), el('span', { class: 'cursor' }, '▍'));
       verdict.append(head('warn', `Incomplete: all ${cps.length} characters match, but the grammar expects more.`), preview);

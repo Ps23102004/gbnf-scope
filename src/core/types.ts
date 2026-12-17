@@ -112,6 +112,32 @@ export interface Grammar {
   diagnostics: Diagnostic[];
 }
 
+/**
+ * A code point as safe, printable text for messages, labels and terminals. Control characters, bidirectional and
+ * invisible formatting characters, line separators, surrogates and noncharacters are written as escapes in the
+ * same forms GBNF accepts (hex with x, u or U); everything else is shown as it is.
+ */
+export function showChar(c: number): string {
+  if (c === 10) return '\\n';
+  if (c === 9) return '\\t';
+  if (c === 13) return '\\r';
+  if (c < 0x100 && (c < 32 || (c >= 0x7f && c < 0xa0))) return '\\x' + c.toString(16).padStart(2, '0');
+  if (
+    c === 0x61c || (c >= 0x200b && c <= 0x200f) || (c >= 0x2028 && c <= 0x202e) || (c >= 0x2060 && c <= 0x2069) ||
+    c === 0xfeff || (c >= 0xd800 && c <= 0xdfff) || (c >= 0xfdd0 && c <= 0xfdef) || (c & 0xfffe) === 0xfffe
+  ) {
+    return c > 0xffff ? '\\U' + c.toString(16).padStart(8, '0') : '\\u' + c.toString(16).padStart(4, '0');
+  }
+  return String.fromCodePoint(c);
+}
+
+/** A double-quoted, safe rendering of the first code point of s ("" for an empty string). */
+export function quoteChar(s: string): string {
+  const c = s.codePointAt(0);
+  if (c === undefined) return '""';
+  return '"' + (c === 34 ? '\\"' : c === 92 ? '\\\\' : showChar(c)) + '"';
+}
+
 /** Builds a fast offset to {line, col} lookup for one source text. \n, \r\n and a lone \r each end a line. */
 export function makePosFn(source: string): (offset: number) => Pos {
   const starts: number[] = [0];

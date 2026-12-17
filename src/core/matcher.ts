@@ -8,6 +8,7 @@
 // exponentially many distinct stacks, which is why the number of live states, the total work (a base amount plus
 // an allowance per input character, so long inputs to unambiguous grammars are fine) and the memory are capped.
 import { effectiveRules, hasErrors, lint } from './lint';
+import { showChar } from './types';
 import type { Diagnostic, Grammar, Item, Seq } from './types';
 
 export type MatchStatus = 'accepted' | 'incomplete' | 'rejected' | 'limit-exceeded';
@@ -64,16 +65,7 @@ export interface Compiled {
   root: number;
 }
 
-export function showChar(c: number): string {
-  if (c === 10) return '\\n';
-  if (c === 9) return '\\t';
-  if (c === 13) return '\\r';
-  if (c === 32) return ' ';
-  if (c < 32 || c === 127) return '\\x' + c.toString(16).padStart(2, '0');
-  if (c > 126 && c < 256) return c < 160 ? '\\x' + c.toString(16) : String.fromCodePoint(c);
-  if (c >= 0xd800 && c <= 0xdfff) return '\\u' + c.toString(16);
-  return String.fromCodePoint(c);
-}
+export { quoteChar, showChar } from './types';
 
 /** Human readable form of a character set: "a", [a-z], [^"\\\\] or . for the wildcard. */
 export function charSetLabel(ranges: [number, number][], negated: boolean): string {

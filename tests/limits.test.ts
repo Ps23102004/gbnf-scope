@@ -165,3 +165,45 @@ describe('compiled grammar size', () => {
     expect(JSON.parse(j.out).grammar.ok).toBe(false);
   });
 });
+
+describe('terminal safety: no raw control or bidi characters in anything the tools print', () => {
+  // C0 (except the newline between output lines), DEL, C1, bidi and invisible formatting characters, noncharacters
+  const unsafe = /[\u{0}-\u{9}\u{b}-\u{1f}\u{7f}-\u{9f}\u{61c}\u{200b}-\u{200f}\u{2028}-\u{202e}\u{2060}-\u{2069}\u{feff}\u{fdd0}-\u{fdef}\u{fffe}\u{ffff}\u{10ffff}\u{1fffe}]/u;
+  const hostile = [0x1b, 0x202e, 0x2066, 0x200f, 0x9b, 0x7f, 0x10ffff, 0xfeff];
+  const places = (c: string) => [
+    'root ::= "a" ' + c + '[31mRED\n', // unexpected character after an item
+    'root ::= ("a" ' + c + ')\n', // expecting ")" but found ...
+    'root ::= "a"\nbad ' + c + ' ::= "b"\n', // expecting "::=" but found ...
+    'root ::= "\\' + c + '"\n', // unknown escape
+    'root ::= [a-' + c + '][' + c + '-a]\n', // reversed range warning (one of the two is reversed)
+  ];
+  it.each(hostile)('grammar messages escape U+%i', (cp) => {
+    const c = String.fromCodePoint(cp);
+    for (const src of places(c)) {
+      const d = lint(parse(src));
+      expect(d.length).toBeGreaterThan(0);
+      for (const x of d) expect(x.message).not.toMatch(unsafe);
+    }
+  });
+  it.each(hostile)('expected-set labels escape U+%i', (cp) => {
+    const c = String.fromCodePoint(cp);
+    const r = match(compile(parse('root ::= "' + c + '" [' + c + 'a-z]\n')), 'q');
+    expect(r.status).toBe('rejected');
+    for (const x of [...r.expected, ...r.rules, ...r.context]) expect(x).not.toMatch(unsafe);
+  });
+  it.each(hostile)('the CLI prints nothing unsafe for a hostile grammar file or text U+%i', (cp) => {
+    const c = String.fromCodePoint(cp);
+    for (const src of places(c)) {
+      const r = cli({ 'g.gbnf': src }, 'check', 'g.gbnf');
+      expect(r.err + r.out).not.toMatch(unsafe);
+    }
+    const r = cli({ 'g.gbnf': 'root ::= "a"\n' }, 'check', 'g.gbnf', '--text', c);
+    expect(r.code).toBe(1);
+    expect(r.out).not.toMatch(unsafe);
+    expect(r.out).toContain('unexpected "');
+  });
+  it('ordinary text is unchanged', () => {
+    const r = cli({ 'g.gbnf': 'root ::= "a"\n' }, 'check', 'g.gbnf', '--text', 'é"');
+    expect(r.out).toContain('unexpected "é"');
+  });
+});

@@ -30,6 +30,7 @@ GBNF is the grammar format llama.cpp uses to force a local model to produce stru
   - **rejected**: reports the 0-based code point offset of the first character that cannot be consumed, the set of characters or classes that were allowed there, and the rules being matched. `{"a":[1,2,}` is rejected at offset 10.
 - **Sample generator**: random strings the grammar accepts, from a seeded PRNG with a depth bound (every sample is checked against the matcher in the test suite).
 - **Railroad diagrams**, one SVG per rule; rule references are links that jump to that rule.
+- **Safe output**: control characters, terminal escape sequences and bidirectional controls in a grammar or text are shown as escapes (`\x1b`, `\u202e`) in every message, never printed raw.
 - **Single page, no server**: the grammar and test string live in the URL hash, so a link shares both. Light and dark themes, keyboard usable, no network access at runtime.
 
 ## CLI
